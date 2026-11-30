@@ -82,7 +82,8 @@ public final class EcoHook {
         }
         if (id.contains("[")) {
             ItemStack template = componentItem(id);
-            return template != null && template.isSimilar(withoutIgnoredData(stack));
+            return template != null && stack.getType() == template.getType()
+                    && template.isSimilar(withoutIgnoredData(stack));
         }
         Material vanilla = vanillaMaterial(id);
         if (vanilla != null) {
