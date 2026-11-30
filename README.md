@@ -469,3 +469,11 @@ into a menu file, so a category added after an upgrade appears on its own.
 
 - **"Sell All" has no confirmation.** One click dumps your entire stack at market. Worth gating.
 - **The EconGuard veto is a permissive stub.** The seam is in place; the call isn't.
+
+### Native item components
+
+The category `item` field also accepts Paper's native `/give` component syntax,
+for example `'minecraft:potion[minecraft:potion_contents={potion:"minecraft:healing"}]'`.
+These listings compare the complete item (excluding configured annotation-only
+data namespaces), so other potion effects, strengths, names or custom data do not
+match. Plain material IDs and eco lookups retain their existing behavior.
