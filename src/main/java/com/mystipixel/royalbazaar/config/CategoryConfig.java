@@ -11,7 +11,6 @@ import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Locale;
 import java.util.logging.Logger;
 
 /**
@@ -46,7 +45,7 @@ public final class CategoryConfig {
     private final String displayName;
     private final String icon;      // eco lookup id for the main-menu icon
     private final int slot;         // where this category sits on the category rail / icon grid
-    private final List<String> aliases; // extra names /bazaar <category> accepts, lower case
+    private final List<String> aliases; // extra names /bazaar <category> accepts
     private final Defaults defaults;
     private final List<Group> groups;
     private final ConfigurationSection itemsSection;
@@ -76,7 +75,7 @@ public final class CategoryConfig {
         String icon = root.getString("icon", "minecraft:chest");
         int slot = root.getInt("slot", 0);
         List<String> aliases = root.getStringList("aliases").stream()
-                .map(alias -> alias.trim().toLowerCase(Locale.ROOT))
+                .map(String::trim)
                 .filter(alias -> !alias.isEmpty())
                 .toList();
         Defaults defaults = Defaults.from(root.getConfigurationSection("defaults"));
@@ -110,7 +109,7 @@ public final class CategoryConfig {
     public String displayName() { return displayName; }
     public String icon() { return icon; }
     public int slot() { return slot; }
-    /** Extra names {@code /bazaar <category>} accepts besides the id, lower case. */
+    /** Extra names {@code /bazaar <category>} accepts besides the id, ignoring case. */
     public List<String> aliases() { return aliases; }
 
     // slot: is a raw inventory index, row:/column: are 1-indexed; -1 means flow into the next free slot

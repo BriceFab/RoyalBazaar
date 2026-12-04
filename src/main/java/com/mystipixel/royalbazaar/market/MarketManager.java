@@ -113,10 +113,11 @@ public final class MarketManager {
                 return cat;
             }
         }
-        String alias = name.toLowerCase(Locale.ROOT);
         for (CategoryConfig cat : categories.values()) {
-            if (cat.aliases().contains(alias)) {
-                return cat;
+            for (String alias : cat.aliases()) {
+                if (alias.equalsIgnoreCase(name)) {
+                    return cat;
+                }
             }
         }
         return null;

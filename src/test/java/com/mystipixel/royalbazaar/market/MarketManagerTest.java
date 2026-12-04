@@ -57,6 +57,7 @@ class MarketManagerTest {
 
         assertSame(mining, market.categoryNamed("MINING"), "a file id wins over another category's alias");
         assertSame(extras, market.categoryNamed("ores"));
+        assertSame(extras, market.categoryNamed("ORES"));
         assertNull(market.categoryNamed("unknown"));
     }
 
