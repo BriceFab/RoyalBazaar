@@ -285,7 +285,9 @@ category-rail:
 
 Which category `/bazaar` opens is `default-category` in `config.yml`; leave it empty and the first
 configured category is used. `/bazaar <category>` opens one by its file name or by a name listed in
-its optional `aliases`, ignoring case; tab completion offers the aliases (the id when there are none):
+its optional `aliases`, ignoring case; a file name wins over another category's alias. Use one-word
+names other than `reload`, `price`, `sellall` and `admin`. Tab completion offers the aliases (the id
+when there are none):
 
 ```yaml
 # categories/mining.yml

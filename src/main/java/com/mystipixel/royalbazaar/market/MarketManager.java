@@ -106,10 +106,16 @@ public final class MarketManager {
         return id == null ? null : categories.get(id);
     }
 
-    /** The category whose id or alias is {@code name}, ignoring case, or null. */
+    /** The category whose id, else alias, is {@code name}, ignoring case, or null. Ids win over aliases. */
     public CategoryConfig categoryNamed(String name) {
         for (CategoryConfig cat : categories.values()) {
-            if (cat.answersTo(name)) {
+            if (cat.id().equalsIgnoreCase(name)) {
+                return cat;
+            }
+        }
+        String alias = name.toLowerCase(Locale.ROOT);
+        for (CategoryConfig cat : categories.values()) {
+            if (cat.aliases().contains(alias)) {
                 return cat;
             }
         }

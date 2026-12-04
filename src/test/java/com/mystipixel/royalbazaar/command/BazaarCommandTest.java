@@ -49,18 +49,16 @@ class BazaarCommandTest {
     }
 
     @Test
-    void categoryArgumentOpensThatCategoryByIdOrAliasIgnoringCase() throws Exception {
-        CategoryConfig mining = category("mining", "aliases: [Minerais]");
-        when(market.categoryNamed(anyString())).thenAnswer(i -> mining.answersTo(i.getArgument(0)) ? mining : null);
+    void categoryArgumentOpensThatCategoryElseTheDefault() throws Exception {
+        when(market.categoryNamed("minerais")).thenReturn(category("mining", ""));
         Player player = mock(Player.class);
         when(player.hasPermission("royalbazaar.use")).thenReturn(true);
         BazaarCommand command = command();
 
-        command.onCommand(player, null, "shop", new String[]{"MINERAIS"});
-        command.onCommand(player, null, "shop", new String[]{"mining"});
+        command.onCommand(player, null, "shop", new String[]{"minerais"});
         command.onCommand(player, null, "shop", new String[]{"unknown"});
 
-        verify(gui, times(2)).openCategory(player, "mining", 1);
+        verify(gui).openCategory(player, "mining", 1);
         verify(gui).openDefault(player);
     }
 
@@ -71,7 +69,7 @@ class BazaarCommandTest {
         CommandSender sender = mock(CommandSender.class);
 
         assertEquals(List.of("minerais"), command().onTabComplete(sender, null, "shop", new String[]{"mi"}));
-        assertEquals(List.of("farming"), command().onTabComplete(sender, null, "shop", new String[]{"f"}));
+        assertEquals(List.of("farming"), command().onTabComplete(sender, null, "shop", new String[]{"F"}));
     }
 
     @ParameterizedTest

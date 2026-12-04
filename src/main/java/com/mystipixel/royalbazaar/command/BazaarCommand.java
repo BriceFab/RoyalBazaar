@@ -15,6 +15,7 @@ import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
 import org.bukkit.command.TabCompleter;
 import org.bukkit.entity.Player;
+import org.bukkit.util.StringUtil;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -241,7 +242,7 @@ public final class BazaarCommand implements CommandExecutor, TabCompleter {
             // a category with aliases is offered by its aliases, otherwise by its id
             for (CategoryConfig cat : market.categories()) {
                 for (String name : cat.aliases().isEmpty() ? List.of(cat.id()) : cat.aliases()) {
-                    if (name.startsWith(args[0].toLowerCase())) {
+                    if (StringUtil.startsWithIgnoreCase(name, args[0])) {
                         out.add(name);
                     }
                 }

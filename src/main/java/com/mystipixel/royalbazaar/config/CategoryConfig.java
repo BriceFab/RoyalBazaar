@@ -113,12 +113,6 @@ public final class CategoryConfig {
     /** Extra names {@code /bazaar <category>} accepts besides the id, lower case. */
     public List<String> aliases() { return aliases; }
 
-    /** Whether {@code name} is this category's id or one of its aliases, ignoring case. */
-    public boolean answersTo(String name) {
-        String key = name.toLowerCase(Locale.ROOT);
-        return id.equalsIgnoreCase(key) || aliases.contains(key);
-    }
-
     // slot: is a raw inventory index, row:/column: are 1-indexed; -1 means flow into the next free slot
     private static int slotOf(ConfigurationSection sec) {
         if (sec.contains("slot")) {
