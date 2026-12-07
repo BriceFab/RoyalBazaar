@@ -1,14 +1,15 @@
 package com.mystipixel.royalbazaar.command;
 
 import com.mystipixel.royalbazaar.RoyalBazaarPlugin;
+import com.mystipixel.royalbazaar.api.BazaarAdminMenu;
 import com.mystipixel.royalbazaar.config.CategoryConfig;
 import com.mystipixel.royalbazaar.gui.EffectDispatcher;
 import com.mystipixel.royalbazaar.gui.GuiManager;
 import com.mystipixel.royalbazaar.market.MarketItem;
 import com.mystipixel.royalbazaar.market.MarketManager;
 import com.mystipixel.royalbazaar.market.PricingEngine;
-import com.mystipixel.royalbazaar.market.StateRow;
 import com.mystipixel.royalbazaar.market.TradeSide;
+import com.mystipixel.royalbazaar.service.BazaarAdminService;
 import com.mystipixel.royalbazaar.service.BazaarService;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
@@ -29,12 +30,15 @@ public final class BazaarCommand implements CommandExecutor, TabCompleter {
     private final GuiManager gui;
     private final MarketManager market;
     private final BazaarService service;
+    private final BazaarAdminService admin;
 
-    public BazaarCommand(RoyalBazaarPlugin plugin, GuiManager gui, MarketManager market, BazaarService service) {
+    public BazaarCommand(RoyalBazaarPlugin plugin, GuiManager gui, MarketManager market, BazaarService service,
+                         BazaarAdminService admin) {
         this.plugin = plugin;
         this.gui = gui;
         this.market = market;
         this.service = service;
+        this.admin = admin;
     }
 
     @Override
@@ -53,14 +57,7 @@ public final class BazaarCommand implements CommandExecutor, TabCompleter {
             return true;
         }
         switch (args[0].toLowerCase()) {
-            case "reload" -> {
-                if (!sender.hasPermission("royalbazaar.admin")) {
-                    plugin.messages().send(sender, "no-permission", "&cNo permission.");
-                    return true;
-                }
-                plugin.reloadEverything();
-                plugin.messages().send(sender, "reloaded", "&aRoyalBazaar reloaded.");
-            }
+            case "reload" -> admin.reload(sender);
             case "price" -> {
                 if (args.length < 2) {
                     plugin.messages().send(sender, "price-usage", "&cUsage: /bazaar price <item>");
@@ -124,20 +121,12 @@ public final class BazaarCommand implements CommandExecutor, TabCompleter {
                 EffectDispatcher.sendSellAllSummary(plugin.messages(), player, what, result));
     }
 
-    // the item was listed by a reload whose database row isn't written yet
-    private boolean missing(CommandSender sender, MarketItem item, StateRow row) {
-        if (row != null) {
-            return false;
-        }
-        plugin.messages().send(sender, "admin-missing", "&c{item} has no stored price yet. Try again in a moment.",
-                Map.of("item", item.id()));
-        return true;
-    }
-
-    // every change is written to the database and reaches other servers on their next refresh
+    // the actions live in BazaarAdminService, shared with the BazaarAdmin API
     private void admin(CommandSender sender, String[] args) {
-        if (!sender.hasPermission("royalbazaar.admin")) {
-            plugin.messages().send(sender, "no-permission", "&cNo permission.");
+        if (!admin.allowed(sender)) {
+            return;
+        }
+        if (args.length == 1 && sender instanceof Player player && openAdminMenu(player)) {
             return;
         }
         if (args.length < 3) {
@@ -145,12 +134,7 @@ public final class BazaarCommand implements CommandExecutor, TabCompleter {
                     "&cUsage: /bazaar admin <set|freeze|unfreeze|reset> <item> [mid]");
             return;
         }
-        MarketItem item = market.lookup(args[2]);
-        if (item == null) {
-            plugin.messages().send(sender, "unknown-item", "&cUnknown item: {item}",
-                    Map.of("item", args[2]));
-            return;
-        }
+        String item = args[2];
         switch (args[1].toLowerCase()) {
             case "set" -> {
                 if (args.length < 4) {
@@ -165,58 +149,20 @@ public final class BazaarCommand implements CommandExecutor, TabCompleter {
                     plugin.messages().send(sender, "not-a-number", "&cNot a number.");
                     return;
                 }
-                if (!Double.isFinite(mid) || mid <= 0) {
-                    plugin.messages().send(sender, "admin-mid-positive", "&cThe mid must be a positive number.");
-                    return;
-                }
-                double clamped = PricingEngine.clamp(mid, item.floor(), item.ceiling());
-                double old = item.mid();
-                service.setMid(item.id(), clamped).thenAccept(row -> {
-                    if (missing(sender, item, row)) {
-                        return;
-                    }
-                    Map<String, String> values = Map.of("item", item.id(), "old", fmt(old), "new", fmt(clamped));
-                    if (clamped != mid) {
-                        plugin.messages().send(sender, "admin-set-clamped",
-                                "&aSet &f{item}&a mid: &e{old} &7-> &e{new} &7(clamped to this item's floor/ceiling)",
-                                values);
-                    } else {
-                        plugin.messages().send(sender, "admin-set", "&aSet &f{item}&a mid: &e{old} &7-> &e{new}", values);
-                    }
-                });
+                admin.setPrice(sender, item, mid);
             }
-            case "reset" -> {
-                double old = item.mid();
-                double base = item.curve().startingMid();
-                service.setMid(item.id(), base).thenAccept(row -> {
-                    if (!missing(sender, item, row)) {
-                        plugin.messages().send(sender, "admin-reset",
-                                "&aReset &f{item}&a to its base price: &e{old} &7-> &e{new}",
-                                Map.of("item", item.id(), "old", fmt(old), "new", fmt(base)));
-                    }
-                });
-            }
-            case "freeze" -> {
-                service.setFrozen(item.id(), true).thenAccept(row -> {
-                    if (!missing(sender, item, row)) {
-                        plugin.messages().send(sender, "admin-freeze",
-                                "&eFroze &f{item}&e on every server: trades refused, price held until you unfreeze it.",
-                                Map.of("item", item.id()));
-                    }
-                });
-            }
-            case "unfreeze" -> {
-                service.setFrozen(item.id(), false).thenAccept(row -> {
-                    if (!missing(sender, item, row)) {
-                        plugin.messages().send(sender, "admin-unfreeze",
-                                "&aUnfroze &f{item}&a: trading and reversion resumed.",
-                                Map.of("item", item.id()));
-                    }
-                });
-            }
+            case "reset" -> admin.resetPrice(sender, item);
+            case "freeze" -> admin.setFrozen(sender, item, true);
+            case "unfreeze" -> admin.setFrozen(sender, item, false);
             default -> plugin.messages().send(sender, "admin-usage",
                     "&cUsage: /bazaar admin <set|freeze|unfreeze|reset> <item> [mid]");
         }
+    }
+
+    // a menu another plugin registered for /bazaar admin; without one the usage is shown
+    private boolean openAdminMenu(Player player) {
+        BazaarAdminMenu menu = plugin.getServer().getServicesManager().load(BazaarAdminMenu.class);
+        return menu != null && menu.open(player);
     }
 
     private String fmt(double v) {

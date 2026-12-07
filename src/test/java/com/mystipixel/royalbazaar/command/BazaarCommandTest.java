@@ -8,6 +8,7 @@ import com.mystipixel.royalbazaar.market.MarketManager;
 import com.mystipixel.royalbazaar.market.TradeMode;
 import com.mystipixel.royalbazaar.market.TradeSide;
 import com.mystipixel.royalbazaar.message.MessageManager;
+import com.mystipixel.royalbazaar.service.BazaarAdminService;
 import com.mystipixel.royalbazaar.service.BazaarService;
 import org.bukkit.command.CommandSender;
 import org.bukkit.configuration.InvalidConfigurationException;
@@ -39,7 +40,8 @@ class BazaarCommandTest {
     private BazaarCommand command() {
         when(plugin.messages()).thenReturn(messages);
         when(messages.get(anyString(), anyString())).thenAnswer(i -> i.getArgument(1));
-        return new BazaarCommand(plugin, gui, market, service);
+        return new BazaarCommand(plugin, gui, market, service,
+                new BazaarAdminService(messages, market, service, gui, null, () -> { }));
     }
 
     private static CategoryConfig category(String id, String yaml) throws InvalidConfigurationException {
