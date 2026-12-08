@@ -142,6 +142,29 @@ public final class BazaarService {
         return PricingEngine.buyCost(item, amount);
     }
 
+    /**
+     * What selling {@code amount} of {@code itemId} pays right now, or -1 when a sell would be refused before
+     * items move: unlisted, sell turned off or frozen. What the player holds isn't checked.
+     */
+    public double sellQuote(String itemId, long amount) {
+        MarketItem item = itemId == null ? null : market.get(itemId);
+        if (item == null || amount <= 0 || !item.tradeMode().allows(TradeSide.SELL) || item.frozen()) {
+            return -1;
+        }
+        return PricingEngine.sellProceeds(item, amount);
+    }
+
+    /** How many of {@code itemId} the player carries, counted as a sell counts them. */
+    public int held(Player player, String itemId) {
+        return eco.countHeld(player, itemId);
+    }
+
+    /** How many more of {@code itemId} fit in the player's inventory; 0 when the item can't be built. */
+    public long room(Player player, String itemId) {
+        ItemStack prototype = eco.resolve(itemId, 1);
+        return prototype == null ? 0 : spaceFor(player, itemId, prototype.getMaxStackSize(), Integer.MAX_VALUE);
+    }
+
     /** The listed item {@code stack} is one of, or null. Scans every listing, so don't call it per tick. */
     public String listingOf(ItemStack stack) {
         if (stack == null || stack.getType().isAir()) {
@@ -565,11 +588,7 @@ public final class BazaarService {
         if (item == null || !item.tradeMode().allows(TradeSide.BUY)) {
             return 0;
         }
-        ItemStack prototype = eco.resolve(itemId, 1);
-        if (prototype == null) {
-            return 0;
-        }
-        long capacity = spaceFor(player, itemId, prototype.getMaxStackSize(), Integer.MAX_VALUE);
+        long capacity = room(player, itemId);
         long maxOrder = config.maxOrder();
         if (maxOrder > 0) {
             capacity = Math.min(capacity, maxOrder);

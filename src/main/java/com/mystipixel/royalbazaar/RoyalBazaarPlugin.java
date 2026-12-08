@@ -1,6 +1,6 @@
 package com.mystipixel.royalbazaar;
 
-import com.mystipixel.royalbazaar.api.BazaarAdmin;
+import com.mystipixel.royalbazaar.api.BazaarMarket;
 import com.mystipixel.royalbazaar.api.BazaarApi;
 import com.mystipixel.royalbazaar.command.BazaarCommand;
 import com.mystipixel.royalbazaar.config.PluginConfig;
@@ -19,7 +19,7 @@ import com.mystipixel.royalbazaar.hooks.EcoShopHook;
 import com.mystipixel.royalbazaar.hooks.VaultHook;
 import com.mystipixel.royalbazaar.market.MarketItem;
 import com.mystipixel.royalbazaar.market.MarketManager;
-import com.mystipixel.royalbazaar.service.BazaarAdminService;
+import com.mystipixel.royalbazaar.service.BazaarMarketService;
 import com.mystipixel.royalbazaar.service.BazaarService;
 import com.mystipixel.royalbazaar.service.MainQueue;
 import com.mystipixel.royalbazaar.service.MarketEngine;
@@ -153,7 +153,7 @@ public final class RoyalBazaarPlugin extends JavaPlugin {
         EffectDispatcher dispatcher = new EffectDispatcher(gui, service, prompt, messages, market, textInput);
         getServer().getPluginManager().registerEvents(new BazaarGuiListener(gui, dispatcher), this);
 
-        BazaarAdminService admin = new BazaarAdminService(messages, market, service, gui, eco, this::reloadEverything);
+        BazaarMarketService admin = new BazaarMarketService(messages, market, service, gui, eco, this::reloadEverything);
         BazaarCommand command = new BazaarCommand(this, gui, market, service, admin);
         if (getCommand("bazaar") != null) {
             getCommand("bazaar").setExecutor(command);
@@ -164,7 +164,7 @@ public final class RoyalBazaarPlugin extends JavaPlugin {
         scheduleTasks();
         // registered last, once trading works; Bukkit drops it again when the plugin disables
         getServer().getServicesManager().register(BazaarApi.class, new BazaarApi(service), this, ServicePriority.Normal);
-        getServer().getServicesManager().register(BazaarAdmin.class, admin, this, ServicePriority.Normal);
+        getServer().getServicesManager().register(BazaarMarket.class, admin, this, ServicePriority.Normal);
 
         if (getServer().getPluginManager().isPluginEnabled("PlaceholderAPI")) {
             this.placeholderExpansion = new BazaarPlaceholderExpansion(market, vault, getPluginMeta().getVersion(), service);

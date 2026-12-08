@@ -1,6 +1,6 @@
 package com.mystipixel.royalbazaar.service;
 
-import com.mystipixel.royalbazaar.api.BazaarAdmin;
+import com.mystipixel.royalbazaar.api.BazaarMarket;
 import com.mystipixel.royalbazaar.config.CategoryConfig;
 import com.mystipixel.royalbazaar.gui.GuiManager;
 import com.mystipixel.royalbazaar.gui.menu.ItemSpec;
@@ -12,22 +12,26 @@ import com.mystipixel.royalbazaar.market.StateRow;
 import com.mystipixel.royalbazaar.market.TradeSide;
 import com.mystipixel.royalbazaar.message.MessageManager;
 import com.mystipixel.royalbazaar.util.ItemNames;
+import com.mystipixel.royalbazaar.market.TradeResult;
 import org.bukkit.command.CommandSender;
+import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 
 /**
- * The admin tools behind {@code /bazaar admin} and {@code /bazaar reload}, shared by the command and the
- * {@link BazaarAdmin} API. Every change is written to the database and reaches other servers on their next
+ * The {@link BazaarMarket} API, and the admin tools behind {@code /bazaar admin} and {@code /bazaar reload}
+ * that the command shares. Every change is written to the database and reaches other servers on their next
  * refresh.
  */
-public final class BazaarAdminService implements BazaarAdmin {
+public final class BazaarMarketService implements BazaarMarket {
 
     public static final String PERMISSION = "royalbazaar.admin";
+    public static final String USE = "royalbazaar.use";
 
     private final MessageManager messages;
     private final MarketManager market;
@@ -36,7 +40,7 @@ public final class BazaarAdminService implements BazaarAdmin {
     private final EcoHook eco;
     private final Runnable reload;
 
-    public BazaarAdminService(MessageManager messages, MarketManager market, BazaarService service, GuiManager gui,
+    public BazaarMarketService(MessageManager messages, MarketManager market, BazaarService service, GuiManager gui,
                               EcoHook eco, Runnable reload) {
         this.messages = messages;
         this.market = market;
@@ -77,6 +81,83 @@ public final class BazaarAdminService implements BazaarAdmin {
         MarketItem item = market.get(id);
         String needle = ItemNames.normalize(query);
         return item != null && !needle.isEmpty() && gui.matches(item, needle);
+    }
+
+    @Override
+    public int held(Player player, String id) {
+        return market.get(id) == null ? 0 : service.held(player, id);
+    }
+
+    @Override
+    public long room(Player player, String id) {
+        return market.get(id) == null ? 0 : service.room(player, id);
+    }
+
+    @Override
+    public double balance(Player player) {
+        return service.balance(player);
+    }
+
+    @Override
+    public double buyQuote(String id, long amount) {
+        return service.buyQuote(id, amount);
+    }
+
+    @Override
+    public double sellQuote(String id, long amount) {
+        return service.sellQuote(id, amount);
+    }
+
+    @Override
+    public long maxBuy(Player player, String id) {
+        MarketItem item = market.get(id);
+        return item == null || item.frozen() ? 0 : service.fillAmount(player, id);
+    }
+
+    @Override
+    public CompletableFuture<Trade> buy(Player player, String id, long amount, double maxCost) {
+        if (!mayTrade(player)) {
+            return CompletableFuture.completedFuture(refused());
+        }
+        return service.buy(player, id, amount, new BazaarService.BuyTerms(1.0, maxCost, true))
+                .thenApply(BazaarMarketService::trade);
+    }
+
+    @Override
+    public CompletableFuture<Trade> sell(Player player, String id, long amount) {
+        if (!mayTrade(player)) {
+            return CompletableFuture.completedFuture(refused());
+        }
+        return service.sell(player, id, amount).thenApply(BazaarMarketService::trade);
+    }
+
+    @Override
+    public CompletableFuture<SellAll> sellAll(Player player, Collection<String> ids) {
+        if (!mayTrade(player)) {
+            return CompletableFuture.completedFuture(new SellAll(0, 0, 0, 0, refused().message()));
+        }
+        List<MarketItem> scope = new ArrayList<>();
+        for (String id : ids) {
+            MarketItem item = market.get(id);
+            if (item != null) {
+                scope.add(item);
+            }
+        }
+        return service.sellAll(player, scope).thenApply(result -> new SellAll(result.distinctItems(),
+                result.units(), result.proceeds(), result.blocked() + result.retry(),
+                result.refusal() == null ? null : result.refusal().message()));
+    }
+
+    private static boolean mayTrade(Player player) {
+        return player.hasPermission(USE) || player.hasPermission(PERMISSION);
+    }
+
+    private Trade refused() {
+        return new Trade(false, 0, 0, messages.get("trade.reasons.no-permission", "You may not trade at the bazaar."));
+    }
+
+    private static Trade trade(TradeResult result) {
+        return new Trade(result.ok(), result.filled(), result.total(), result.message());
     }
 
     @Override

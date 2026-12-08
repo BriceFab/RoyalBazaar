@@ -1,7 +1,7 @@
 package com.mystipixel.royalbazaar.service;
 
 import com.mystipixel.royalbazaar.RoyalBazaarPlugin;
-import com.mystipixel.royalbazaar.api.BazaarAdminMenu;
+import com.mystipixel.royalbazaar.api.BazaarMenu;
 import com.mystipixel.royalbazaar.command.BazaarCommand;
 import com.mystipixel.royalbazaar.gui.GuiManager;
 import com.mystipixel.royalbazaar.market.MarketItem;
@@ -22,14 +22,14 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
-class BazaarAdminServiceTest {
+class BazaarMarketServiceTest {
 
     private final MessageManager messages = mock(MessageManager.class);
     private final MarketManager market = mock(MarketManager.class);
     private final BazaarService service = mock(BazaarService.class);
     private final GuiManager gui = mock(GuiManager.class);
     private final Runnable reload = mock(Runnable.class);
-    private final BazaarAdminService admin = new BazaarAdminService(messages, market, service, gui, null, reload);
+    private final BazaarMarketService admin = new BazaarMarketService(messages, market, service, gui, null, reload);
 
     // floor 5, ceiling 50
     private final MarketItem item = new MarketItem("minecraft:diamond", "mining", null, "",
@@ -37,7 +37,7 @@ class BazaarAdminServiceTest {
 
     private CommandSender admin() {
         CommandSender sender = mock(CommandSender.class);
-        when(sender.hasPermission(BazaarAdminService.PERMISSION)).thenReturn(true);
+        when(sender.hasPermission(BazaarMarketService.PERMISSION)).thenReturn(true);
         when(market.lookup("minecraft:diamond")).thenReturn(item);
         when(service.setMid(anyString(), anyDouble())).thenAnswer(call -> CompletableFuture.completedFuture(
                 new StateRow(call.getArgument(0), call.getArgument(1), 0, false, 1, 0)));
@@ -108,6 +108,34 @@ class BazaarAdminServiceTest {
     }
 
     @Test
+    void aPlayerWithoutTheUsePermissionCannotTrade() {
+        Player player = mock(Player.class);
+        when(messages.get(eq("trade.reasons.no-permission"), anyString())).thenReturn("refused");
+
+        assertEquals("refused", admin.buy(player, "minecraft:diamond", 1, 100).join().message());
+        assertFalse(admin.sell(player, "minecraft:diamond", 1).join().ok());
+        assertEquals("refused", admin.sellAll(player, java.util.List.of("minecraft:diamond")).join().message());
+
+        verifyNoInteractions(service);
+    }
+
+    @Test
+    void aBuyIsExactAndHeldToThePriceThePlayerSaw() {
+        Player player = mock(Player.class);
+        when(player.hasPermission(BazaarMarketService.USE)).thenReturn(true);
+        when(service.buy(eq(player), eq("minecraft:diamond"), eq(16L), any())).thenReturn(
+                CompletableFuture.completedFuture(com.mystipixel.royalbazaar.market.TradeResult.ok(
+                        com.mystipixel.royalbazaar.market.TradeSide.BUY, "minecraft:diamond", 16, 170)));
+
+        var trade = admin.buy(player, "minecraft:diamond", 16, 175).join();
+
+        assertTrue(trade.ok());
+        assertEquals(16, trade.amount());
+        assertEquals(170, trade.total());
+        verify(service).buy(player, "minecraft:diamond", 16, new BazaarService.BuyTerms(1.0, 175, true));
+    }
+
+    @Test
     void anUnknownItemIsNamedBack() {
         CommandSender sender = admin();
 
@@ -126,16 +154,16 @@ class BazaarAdminServiceTest {
         when(server.getServicesManager()).thenReturn(services);
         BazaarCommand command = new BazaarCommand(plugin, gui, market, service, admin);
         Player player = mock(Player.class);
-        when(player.hasPermission(BazaarAdminService.PERMISSION)).thenReturn(true);
+        when(player.hasPermission(BazaarMarketService.PERMISSION)).thenReturn(true);
 
         command.onCommand(player, null, "bazaar", new String[]{"admin"});
         verify(messages).send(eq(player), eq("admin-usage"), anyString());
 
-        BazaarAdminMenu menu = mock(BazaarAdminMenu.class);
-        when(menu.open(player)).thenReturn(true);
-        when(services.load(BazaarAdminMenu.class)).thenReturn(menu);
+        BazaarMenu menu = mock(BazaarMenu.class);
+        when(menu.openAdmin(player)).thenReturn(true);
+        when(services.load(BazaarMenu.class)).thenReturn(menu);
         command.onCommand(player, null, "bazaar", new String[]{"admin"});
-        verify(menu).open(player);
+        verify(menu).openAdmin(player);
         verify(messages, times(1)).send(eq(player), eq("admin-usage"), anyString());
     }
 }

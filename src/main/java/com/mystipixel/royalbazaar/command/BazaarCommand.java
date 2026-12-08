@@ -1,7 +1,7 @@
 package com.mystipixel.royalbazaar.command;
 
 import com.mystipixel.royalbazaar.RoyalBazaarPlugin;
-import com.mystipixel.royalbazaar.api.BazaarAdminMenu;
+import com.mystipixel.royalbazaar.api.BazaarMenu;
 import com.mystipixel.royalbazaar.config.CategoryConfig;
 import com.mystipixel.royalbazaar.gui.EffectDispatcher;
 import com.mystipixel.royalbazaar.gui.GuiManager;
@@ -9,7 +9,7 @@ import com.mystipixel.royalbazaar.market.MarketItem;
 import com.mystipixel.royalbazaar.market.MarketManager;
 import com.mystipixel.royalbazaar.market.PricingEngine;
 import com.mystipixel.royalbazaar.market.TradeSide;
-import com.mystipixel.royalbazaar.service.BazaarAdminService;
+import com.mystipixel.royalbazaar.service.BazaarMarketService;
 import com.mystipixel.royalbazaar.service.BazaarService;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
@@ -30,10 +30,10 @@ public final class BazaarCommand implements CommandExecutor, TabCompleter {
     private final GuiManager gui;
     private final MarketManager market;
     private final BazaarService service;
-    private final BazaarAdminService admin;
+    private final BazaarMarketService admin;
 
     public BazaarCommand(RoyalBazaarPlugin plugin, GuiManager gui, MarketManager market, BazaarService service,
-                         BazaarAdminService admin) {
+                         BazaarMarketService admin) {
         this.plugin = plugin;
         this.gui = gui;
         this.market = market;
@@ -50,7 +50,7 @@ public final class BazaarCommand implements CommandExecutor, TabCompleter {
         }
         if (args.length == 0) {
             if (sender instanceof Player player) {
-                gui.openDefault(player);
+                openShop(player, null);
             } else {
                 plugin.messages().send(sender, "players-only", "Only players can open the bazaar.");
             }
@@ -84,12 +84,7 @@ public final class BazaarCommand implements CommandExecutor, TabCompleter {
             default -> {
                 if (sender instanceof Player player) {
                     // /bazaar <category id or alias>; anything else opens the default category
-                    CategoryConfig cat = market.categoryNamed(args[0]);
-                    if (cat != null) {
-                        gui.openCategory(player, cat.id(), 1);
-                    } else {
-                        gui.openDefault(player);
-                    }
+                    openShop(player, market.categoryNamed(args[0]));
                 }
             }
         }
@@ -121,12 +116,12 @@ public final class BazaarCommand implements CommandExecutor, TabCompleter {
                 EffectDispatcher.sendSellAllSummary(plugin.messages(), player, what, result));
     }
 
-    // the actions live in BazaarAdminService, shared with the BazaarAdmin API
+    // the actions live in BazaarMarketService, shared with the BazaarMarket API
     private void admin(CommandSender sender, String[] args) {
         if (!admin.allowed(sender)) {
             return;
         }
-        if (args.length == 1 && sender instanceof Player player && openAdminMenu(player)) {
+        if (args.length == 1 && sender instanceof Player player && menu() != null && menu().openAdmin(player)) {
             return;
         }
         if (args.length < 3) {
@@ -159,10 +154,21 @@ public final class BazaarCommand implements CommandExecutor, TabCompleter {
         }
     }
 
-    // a menu another plugin registered for /bazaar admin; without one the usage is shown
-    private boolean openAdminMenu(Player player) {
-        BazaarAdminMenu menu = plugin.getServer().getServicesManager().load(BazaarAdminMenu.class);
-        return menu != null && menu.open(player);
+    // the menu another plugin registered first, else the Bazaar's own
+    private void openShop(Player player, CategoryConfig category) {
+        BazaarMenu menu = menu();
+        if (menu != null && menu.open(player, category == null ? null : category.id())) {
+            return;
+        }
+        if (category != null) {
+            gui.openCategory(player, category.id(), 1);
+        } else {
+            gui.openDefault(player);
+        }
+    }
+
+    private BazaarMenu menu() {
+        return plugin.getServer().getServicesManager().load(BazaarMenu.class);
     }
 
     private String fmt(double v) {
