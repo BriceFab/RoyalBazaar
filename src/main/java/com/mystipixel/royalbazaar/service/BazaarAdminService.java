@@ -80,11 +80,6 @@ public final class BazaarAdminService implements BazaarAdmin {
     }
 
     @Override
-    public String format(double amount) {
-        return service.formatPrice(amount);
-    }
-
-    @Override
     public CompletableFuture<Boolean> setPrice(CommandSender sender, String id, double price) {
         MarketItem item = item(sender, id);
         if (item == null) {
@@ -213,7 +208,7 @@ public final class BazaarAdminService implements BazaarAdmin {
         if (row != null) {
             return false;
         }
-        messages.send(sender, "admin-missing", "&c{item} has no stored price yet. Try again in a moment.",
+        messages.send(sender, "admin-missing", "&cThe change to {item} was not saved. Try again in a moment.",
                 Map.of("item", item.id()));
         return true;
     }

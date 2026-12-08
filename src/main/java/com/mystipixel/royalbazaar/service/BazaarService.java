@@ -530,19 +530,23 @@ public final class BazaarService {
         guard.observe(player, side, itemId, qty, total);
     }
 
-    /** Admin set or reset; {@code mid} must already be clamped. Completes on the main thread with the new row. */
+    /** Admin set or reset; {@code mid} must already be clamped. Completes on the main thread with the new row, null when it was not saved. */
     public CompletableFuture<StateRow> setMid(String itemId, double mid) {
         return db.submit("set price " + itemId, () -> database.setMid(itemId, mid))
-                .thenApplyAsync(this::accepted, db.mainThread());
+                .handleAsync(this::accepted, db.mainThread());
     }
 
-    /** Freezes or unfreezes an item on every server. Completes on the main thread with the new row. */
+    /** Freezes or unfreezes an item on every server. Completes on the main thread with the new row, null when it was not saved. */
     public CompletableFuture<StateRow> setFrozen(String itemId, boolean frozen) {
         return db.submit((frozen ? "freeze " : "unfreeze ") + itemId, () -> database.setFrozen(itemId, frozen))
-                .thenApplyAsync(this::accepted, db.mainThread());
+                .handleAsync(this::accepted, db.mainThread());
     }
 
-    private StateRow accepted(StateRow row) {
+    // null when the write failed (DbExecutor logged why), so callers still answer on the main thread
+    private StateRow accepted(StateRow row, Throwable failure) {
+        if (failure != null) {
+            return null;
+        }
         prices.accept(row);
         return row;
     }

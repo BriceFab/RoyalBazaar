@@ -40,9 +40,6 @@ public interface BazaarAdmin {
     /** Whether the item's name, id or a translated name contains {@code query}, ignoring case and accents. */
     boolean matches(String id, String query);
 
-    /** An amount as the Bazaar's own menus write it. */
-    String format(double amount);
-
     /**
      * Sets the item's mid on every server, held between its floor and ceiling. False when refused (no
      * permission, unknown item, not a positive number) or when its price isn't stored yet.
