@@ -142,6 +142,29 @@ public final class BazaarService {
         return PricingEngine.buyCost(item, amount);
     }
 
+    /**
+     * What selling {@code amount} of {@code itemId} pays right now, or -1 when a sell would be refused before
+     * items move: unlisted, sell turned off or frozen. What the player holds isn't checked.
+     */
+    public double sellQuote(String itemId, long amount) {
+        MarketItem item = itemId == null ? null : market.get(itemId);
+        if (item == null || amount <= 0 || !item.tradeMode().allows(TradeSide.SELL) || item.frozen()) {
+            return -1;
+        }
+        return PricingEngine.sellProceeds(item, amount);
+    }
+
+    /** How many of {@code itemId} the player carries, counted as a sell counts them. */
+    public int held(Player player, String itemId) {
+        return eco.countHeld(player, itemId);
+    }
+
+    /** How many more of {@code itemId} fit in the player's inventory; 0 when the item can't be built. */
+    public long room(Player player, String itemId) {
+        ItemStack prototype = eco.resolve(itemId, 1);
+        return prototype == null ? 0 : spaceFor(player, itemId, prototype.getMaxStackSize(), Integer.MAX_VALUE);
+    }
+
     /** The listed item {@code stack} is one of, or null. Scans every listing, so don't call it per tick. */
     public String listingOf(ItemStack stack) {
         if (stack == null || stack.getType().isAir()) {
@@ -410,10 +433,16 @@ public final class BazaarService {
             run = run.thenCompose(sofar -> {
                 // looked up again: the caller's collection can predate a reload that changed the mode
                 MarketItem item = market.get(id);
-                if (item == null || !item.tradeMode().allows(TradeSide.SELL) || eco.countHeld(player, id) <= 0) {
+                // stop when they left: the old handle's inventory was saved at quit, so taking from it pays for
+                // items they keep
+                Player current = live(player);
+                if (current == null) {
                     return CompletableFuture.completedFuture(sofar);
                 }
-                return startSell(player, id, Long.MAX_VALUE).thenApply(sofar::plus);
+                if (item == null || !item.tradeMode().allows(TradeSide.SELL) || eco.countHeld(current, id) <= 0) {
+                    return CompletableFuture.completedFuture(sofar);
+                }
+                return startSell(current, id, Long.MAX_VALUE).thenApply(sofar::plus);
             });
         }
         UUID owner = player.getUniqueId();
@@ -530,19 +559,23 @@ public final class BazaarService {
         guard.observe(player, side, itemId, qty, total);
     }
 
-    /** Admin set or reset; {@code mid} must already be clamped. Completes on the main thread with the new row. */
+    /** Admin set or reset; {@code mid} must already be clamped. Completes on the main thread with the new row, null when it was not saved. */
     public CompletableFuture<StateRow> setMid(String itemId, double mid) {
         return db.submit("set price " + itemId, () -> database.setMid(itemId, mid))
-                .thenApplyAsync(this::accepted, db.mainThread());
+                .handleAsync(this::accepted, db.mainThread());
     }
 
-    /** Freezes or unfreezes an item on every server. Completes on the main thread with the new row. */
+    /** Freezes or unfreezes an item on every server. Completes on the main thread with the new row, null when it was not saved. */
     public CompletableFuture<StateRow> setFrozen(String itemId, boolean frozen) {
         return db.submit((frozen ? "freeze " : "unfreeze ") + itemId, () -> database.setFrozen(itemId, frozen))
-                .thenApplyAsync(this::accepted, db.mainThread());
+                .handleAsync(this::accepted, db.mainThread());
     }
 
-    private StateRow accepted(StateRow row) {
+    // null when the write failed (DbExecutor logged why), so callers still answer on the main thread
+    private StateRow accepted(StateRow row, Throwable failure) {
+        if (failure != null) {
+            return null;
+        }
         prices.accept(row);
         return row;
     }
@@ -561,11 +594,7 @@ public final class BazaarService {
         if (item == null || !item.tradeMode().allows(TradeSide.BUY)) {
             return 0;
         }
-        ItemStack prototype = eco.resolve(itemId, 1);
-        if (prototype == null) {
-            return 0;
-        }
-        long capacity = spaceFor(player, itemId, prototype.getMaxStackSize(), Integer.MAX_VALUE);
+        long capacity = room(player, itemId);
         long maxOrder = config.maxOrder();
         if (maxOrder > 0) {
             capacity = Math.min(capacity, maxOrder);

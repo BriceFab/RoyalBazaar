@@ -269,6 +269,18 @@ class BazaarServiceTest {
     }
 
     @Test
+    void failedAdminWriteAnswersWithNoRowInsteadOfFailing() {
+        // admin menus reopen from this future; an exceptional one would skip them
+        database.close();
+        CompletableFuture<StateRow> price = service.setMid(item.id(), 5);
+        CompletableFuture<StateRow> freeze = service.setFrozen(item.id(), true);
+        assertNull(await(price));
+        assertNull(await(freeze));
+        assertFalse(price.isCompletedExceptionally());
+        assertFalse(freeze.isCompletedExceptionally());
+    }
+
+    @Test
     void guardRejectionNeverChargesOrConsumesItems() throws SQLException {
         when(guard.allow(eq(player), eq(TradeSide.SELL), eq(item.id()), anyLong(), anyDouble()))
                 .thenReturn(false);
@@ -376,6 +388,16 @@ class BazaarServiceTest {
         assertEquals(0, result.blocked(), "a buy-only item isn't a blocked sale, it isn't sellable at all");
         assertEquals(0, loggedTrades());
         verifyNoInteractions(vault, eco, guard, inventory);
+    }
+
+    @Test
+    void sellAllStopsOnceThePlayerHasLeft() throws SQLException {
+        when(server.getPlayer(player.getUniqueId())).thenReturn(null);
+        var result = await(service.sellAll(player, List.of(item)));
+        assertTrue(result.soldNothing());
+        assertEquals(14, heldCustom());
+        assertNoSaleRecorded();
+        verifyNoInteractions(vault);
     }
 
     @Test
