@@ -10,7 +10,7 @@ import org.bukkit.entity.Player;
  */
 public interface BazaarMenu {
 
-    /** {@code /bazaar}, or {@code /bazaar <category>} with that category's id; {@code category} is null otherwise. */
+    /** {@code /bazaar}; {@code category} is the id of the category asked for, or null for the default one. */
     boolean open(Player player, String category);
 
     /** {@code /bazaar admin} without arguments. */

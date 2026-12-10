@@ -112,6 +112,8 @@ Runs without the eco suite — you just lose custom items and EcoShop anchoring.
 ## Commands & permissions
 
 Base command `/bazaar`, aliases **`/bz`**, `/rbazaar`.
+Add more names (`/shop`, for example) with `command-aliases` in `config.yml`; they keep the command's
+tab completion and apply on restart.
 
 | Command | |
 |---|---|
@@ -430,9 +432,8 @@ engine:
   audit feed. *Currently permissive — the real API call is a TODO.*
 - **Other plugins** — `api.BazaarApi` buys for a player; `api.BazaarMarket` reads categories, items and
   prices, runs a player's buys, sells and sell-alls through the menus' own path, and runs the admin
-  actions with the command's checks and messages; a registered `api.BazaarMenu` draws `/bazaar`,
-  `/bazaar <category>` and `/bazaar admin` in place of the Bazaar's menus. All through Bukkit's
-  `ServicesManager`.
+  actions with the command's checks and messages; a registered `api.BazaarMenu` draws `/bazaar` and
+  `/bazaar admin` in place of the Bazaar's menus. All through Bukkit's `ServicesManager`.
 - **PlaceholderAPI** — `%royalbazaar_buy_<itemId>%`, `%royalbazaar_sell_<itemId>%`,
   `%royalbazaar_mid_<itemId>%`. Item ids keep their namespace.
 
