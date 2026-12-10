@@ -22,6 +22,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
@@ -583,7 +584,15 @@ public final class BazaarService {
      */
     public void deliverReturns(Player player) {
         UUID owner = player.getUniqueId();
-        db.submit("returns for " + owner, () -> database.takeReturns(owner))
+        db.submit("returns for " + owner, () -> {
+                    List<BazaarDatabase.PendingReturn> taken = database.takeReturns(owner);
+                    // logged as soon as the rows are gone, so a crash before delivery leaves what to give back by hand
+                    for (BazaarDatabase.PendingReturn stack : taken) {
+                        logger.info("Handing back a bazaar stack of " + stack.itemId() + " to " + player.getName()
+                                + " (" + owner + "): " + Base64.getEncoder().encodeToString(stack.stack()));
+                    }
+                    return taken;
+                })
                 .handleAsync((stacks, failure) -> {
                     if (failure != null) {
                         logger.log(Level.WARNING, "Could not check for bazaar items to return to " + player.getName()
@@ -596,7 +605,15 @@ public final class BazaarService {
                     Player current = live(player);
                     List<ItemStack> items = new ArrayList<>();
                     for (BazaarDatabase.PendingReturn stack : stacks) {
-                        items.add(ItemStack.deserializeBytes(stack.stack()));
+                        try {
+                            items.add(ItemStack.deserializeBytes(stack.stack()));
+                        } catch (RuntimeException unreadable) {
+                            logger.log(Level.SEVERE, "Could not read a bazaar stack of " + stack.itemId() + " kept for "
+                                    + player.getName() + " (" + owner + "). Give it back by hand.", unreadable);
+                        }
+                    }
+                    if (items.isEmpty()) {
+                        return null;
                     }
                     if (current == null) {
                         keepForLater(player, items, stacks.get(0).itemId());
