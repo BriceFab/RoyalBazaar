@@ -12,11 +12,13 @@ import org.bukkit.inventory.meta.BlockStateMeta;
 import org.bukkit.inventory.meta.Damageable;
 import org.bukkit.inventory.meta.EnchantmentStorageMeta;
 import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.persistence.PersistentDataContainer;
 
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.UnaryOperator;
 
 /**
  * Item resolution. A bazaar id is an eco lookup key ({@code minecraft:diamond},
@@ -29,6 +31,8 @@ public final class EcoHook {
     private final Map<String, Optional<ItemStack>> componentItems = new ConcurrentHashMap<>();
     private final Map<String, Optional<Material>> vanillaMaterials = new ConcurrentHashMap<>();
     private volatile Set<String> ignoredDataNamespaces = Set.of();
+    // RoyalItems' dressing of a plain vanilla stack; identity when RoyalItems is absent
+    private final UnaryOperator<ItemStack> dress = new RoyalItemsBridge();
 
     public EcoHook() {
         this.present = Bukkit.getPluginManager().isPluginEnabled("eco");
@@ -87,7 +91,7 @@ public final class EcoHook {
         }
         Material vanilla = vanillaMaterial(id);
         if (vanilla != null) {
-            if (stack.getType() != vanilla || !isPlain(stack, ignoredDataNamespaces)) {
+            if (stack.getType() != vanilla || !(isPlain(stack, ignoredDataNamespaces) || isDressed(stack))) {
                 return false;
             }
             // A custom eco item can sit on the same material (e.g. enchanted_wheat on WHEAT);
@@ -111,6 +115,30 @@ public final class EcoHook {
             }
         }
         return false;
+    }
+
+    // exactly RoyalItems' dressing of the plain material and nothing else: a renamed or enchanted stack isn't
+    private boolean isDressed(ItemStack stack) {
+        try {
+            ItemStack dressed = dress.apply(new ItemStack(stack.getType()));
+            if (dressed == null || !dressed.hasItemMeta()) {
+                return false;
+            }
+            // an ignored mark (an anti-dupe owner) on a dressed stack leaves it the dressed item
+            ItemStack unmarked = stack.clone();
+            unmarked.editMeta(meta -> removeIgnoredData(meta.getPersistentDataContainer(), ignoredDataNamespaces));
+            return unmarked.isSimilar(dressed);
+        } catch (RuntimeException | LinkageError e) {
+            return false;
+        }
+    }
+
+    static void removeIgnoredData(PersistentDataContainer data, Set<String> ignoredDataNamespaces) {
+        for (NamespacedKey key : Set.copyOf(data.getKeys())) {
+            if (ignoredDataNamespaces.contains(key.getNamespace())) {
+                data.remove(key);
+            }
+        }
     }
 
     // a vanilla listing prices the plain item, so sell must never take an enchanted, damaged,

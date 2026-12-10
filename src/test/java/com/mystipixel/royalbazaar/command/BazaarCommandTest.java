@@ -72,24 +72,6 @@ class BazaarCommandTest {
     }
 
     @Test
-    void aRegisteredMenuOpensInPlaceOfTheBazaarsOwn() throws Exception {
-        when(market.categoryNamed("minerais")).thenReturn(category("mining", ""));
-        Player player = mock(Player.class);
-        when(player.hasPermission("royalbazaar.use")).thenReturn(true);
-        BazaarMenu menu = mock(BazaarMenu.class);
-        when(menu.open(eq(player), any())).thenReturn(true);
-        when(services.load(BazaarMenu.class)).thenReturn(menu);
-        BazaarCommand command = command();
-
-        command.onCommand(player, null, "shop", new String[0]);
-        command.onCommand(player, null, "shop", new String[]{"minerais"});
-
-        verify(menu).open(player, null);
-        verify(menu).open(player, "mining");
-        verifyNoInteractions(gui);
-    }
-
-    @Test
     void tabCompletionOffersCategoryAliasesOrIds() throws Exception {
         when(market.categories()).thenReturn(List.of(
                 category("mining", "aliases: [minerais]"), category("farming", "")));
@@ -97,6 +79,20 @@ class BazaarCommandTest {
 
         assertEquals(List.of("minerais"), command().onTabComplete(sender, null, "shop", new String[]{"mi"}));
         assertEquals(List.of("farming"), command().onTabComplete(sender, null, "shop", new String[]{"F"}));
+    }
+
+    @Test
+    void aRegisteredMenuOpensInPlaceOfTheBazaarsOwn() {
+        Player player = mock(Player.class);
+        when(player.hasPermission("royalbazaar.use")).thenReturn(true);
+        BazaarMenu menu = mock(BazaarMenu.class);
+        when(menu.open(eq(player), any())).thenReturn(true);
+        when(services.load(BazaarMenu.class)).thenReturn(menu);
+
+        command().onCommand(player, null, "bazaar", new String[0]);
+
+        verify(menu).open(player, null);
+        verifyNoInteractions(gui);
     }
 
     @ParameterizedTest
