@@ -12,6 +12,7 @@ import org.bukkit.inventory.meta.BlockStateMeta;
 import org.bukkit.inventory.meta.Damageable;
 import org.bukkit.inventory.meta.EnchantmentStorageMeta;
 import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.persistence.PersistentDataContainer;
 
 import java.util.Map;
 import java.util.Optional;
@@ -120,9 +121,23 @@ public final class EcoHook {
     private boolean isDressed(ItemStack stack) {
         try {
             ItemStack dressed = dress.apply(new ItemStack(stack.getType()));
-            return dressed != null && dressed.hasItemMeta() && stack.isSimilar(dressed);
+            if (dressed == null || !dressed.hasItemMeta()) {
+                return false;
+            }
+            // an ignored mark (an anti-dupe owner) on a dressed stack leaves it the dressed item
+            ItemStack unmarked = stack.clone();
+            unmarked.editMeta(meta -> removeIgnoredData(meta.getPersistentDataContainer(), ignoredDataNamespaces));
+            return unmarked.isSimilar(dressed);
         } catch (RuntimeException | LinkageError e) {
             return false;
+        }
+    }
+
+    static void removeIgnoredData(PersistentDataContainer data, Set<String> ignoredDataNamespaces) {
+        for (NamespacedKey key : Set.copyOf(data.getKeys())) {
+            if (ignoredDataNamespaces.contains(key.getNamespace())) {
+                data.remove(key);
+            }
         }
     }
 

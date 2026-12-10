@@ -11,6 +11,8 @@ import java.util.Set;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 // a vanilla listing must never buy a plugin item, yet an annotation-only tag must not block a sale
@@ -32,6 +34,16 @@ class EcoHookPlainTest {
     @Test
     void otherDataStillMakesTheStackSpecial() {
         assertFalse(EcoHook.isPlain(tagged(OWNER, CUSTOM), Set.of("antidupepro")));
+    }
+
+    // a RoyalItems-dressed stack is compared without its ignored marks
+    @Test
+    void onlyIgnoredDataIsRemovedBeforeTheDressedComparison() {
+        PersistentDataContainer data = mock(PersistentDataContainer.class);
+        when(data.getKeys()).thenReturn(Set.of(OWNER, CUSTOM));
+        EcoHook.removeIgnoredData(data, Set.of("antidupepro"));
+        verify(data).remove(OWNER);
+        verify(data, never()).remove(CUSTOM);
     }
 
     private static ItemStack tagged(NamespacedKey... keys) {
