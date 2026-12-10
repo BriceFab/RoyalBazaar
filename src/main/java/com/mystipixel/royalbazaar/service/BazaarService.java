@@ -585,9 +585,10 @@ public final class BazaarService {
     public void deliverReturns(Player player) {
         UUID owner = player.getUniqueId();
         String name = player.getName();
-        // logged before the rows go, so a crash before delivery leaves what to give back by hand
+        // logged before the rows go, so a crash before delivery leaves what to give back by hand; removing them
+        // only after delivery would instead risk handing the stacks over twice
         db.submit("returns for " + owner, () -> database.takeReturns(owner, stack ->
-                        logger.info("Handing back a bazaar stack of " + stack.itemId() + " to " + name + " (" + owner
+                        logger.warning("Handing back a bazaar stack of " + stack.itemId() + " to " + name + " (" + owner
                                 + "): " + Base64.getEncoder().encodeToString(stack.stack()))))
                 .handleAsync((stacks, failure) -> {
                     if (failure != null) {
