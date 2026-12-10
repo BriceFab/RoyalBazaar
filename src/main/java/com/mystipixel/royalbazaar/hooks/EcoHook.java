@@ -86,8 +86,7 @@ public final class EcoHook {
         }
         if (id.contains("[")) {
             ItemStack template = componentItem(id);
-            return template != null && stack.getType() == template.getType()
-                    && template.isSimilar(withoutIgnoredData(stack));
+            return template != null && stack.getType() == template.getType() && template.isSimilar(withoutIgnoredData(stack));
         }
         Material vanilla = vanillaMaterial(id);
         if (vanilla != null) {
@@ -121,23 +120,9 @@ public final class EcoHook {
     private boolean isDressed(ItemStack stack) {
         try {
             ItemStack dressed = dress.apply(new ItemStack(stack.getType()));
-            if (dressed == null || !dressed.hasItemMeta()) {
-                return false;
-            }
-            // an ignored mark (an anti-dupe owner) on a dressed stack leaves it the dressed item
-            ItemStack unmarked = stack.clone();
-            unmarked.editMeta(meta -> removeIgnoredData(meta.getPersistentDataContainer(), ignoredDataNamespaces));
-            return unmarked.isSimilar(dressed);
+            return dressed != null && dressed.hasItemMeta() && withoutIgnoredData(stack).isSimilar(dressed);
         } catch (RuntimeException | LinkageError e) {
             return false;
-        }
-    }
-
-    static void removeIgnoredData(PersistentDataContainer data, Set<String> ignoredDataNamespaces) {
-        for (NamespacedKey key : Set.copyOf(data.getKeys())) {
-            if (ignoredDataNamespaces.contains(key.getNamespace())) {
-                data.remove(key);
-            }
         }
     }
 
@@ -175,6 +160,24 @@ public final class EcoHook {
         return false;
     }
 
+    // the stack as compared with a listing: a copy without ignored data, or the stack itself
+    private ItemStack withoutIgnoredData(ItemStack stack) {
+        if (ignoredDataNamespaces.isEmpty() || !stack.hasItemMeta()) {
+            return stack;
+        }
+        ItemStack copy = stack.clone();
+        copy.editMeta(meta -> removeIgnoredData(meta.getPersistentDataContainer(), ignoredDataNamespaces));
+        return copy;
+    }
+
+    static void removeIgnoredData(PersistentDataContainer data, Set<String> ignoredDataNamespaces) {
+        for (NamespacedKey key : Set.copyOf(data.getKeys())) {
+            if (ignoredDataNamespaces.contains(key.getNamespace())) {
+                data.remove(key);
+            }
+        }
+    }
+
     public int countHeld(Player player, String id) {
         if (id.contains("[")) {
             int total = 0;
@@ -210,24 +213,15 @@ public final class EcoHook {
                 ItemStack item = Bukkit.getItemFactory().createItemStack(input);
                 return item.getType().isAir() ? Optional.empty() : Optional.of(item);
             } catch (IllegalArgumentException invalid) {
+                // once per id: the result is cached, and a silent miss leaves a listing nobody can trade
+                java.util.logging.Logger log = Bukkit.getLogger();
+                if (log != null) {
+                    log.warning("[RoyalBazaar] Item '" + input + "' is not valid /give syntax, so its listing"
+                            + " cannot be traded: " + invalid.getMessage());
+                }
                 return Optional.empty();
             }
         }).orElse(null);
-    }
-
-    private ItemStack withoutIgnoredData(ItemStack stack) {
-        if (ignoredDataNamespaces.isEmpty() || !stack.hasItemMeta()) {
-            return stack;
-        }
-        ItemStack copy = stack.clone();
-        ItemMeta meta = copy.getItemMeta();
-        for (NamespacedKey key : Set.copyOf(meta.getPersistentDataContainer().getKeys())) {
-            if (ignoredDataNamespaces.contains(key.getNamespace())) {
-                meta.getPersistentDataContainer().remove(key);
-            }
-        }
-        copy.setItemMeta(meta);
-        return copy;
     }
 
     // looked up once per count rather than once per slot
