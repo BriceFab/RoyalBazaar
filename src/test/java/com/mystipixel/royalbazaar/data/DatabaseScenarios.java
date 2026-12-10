@@ -85,11 +85,11 @@ abstract class DatabaseScenarios {
         UUID seller = UUID.randomUUID();
         a.addReturns(seller, List.of(new BazaarDatabase.PendingReturn("minecraft:wheat", new byte[]{1, 2, 3}),
                 new BazaarDatabase.PendingReturn("minecraft:wheat", new byte[]{4})));
-        List<BazaarDatabase.PendingReturn> first = b.takeReturns(seller);
+        List<BazaarDatabase.PendingReturn> first = b.takeReturns(seller, stack -> { });
         assertEquals(2, first.size());
         assertArrayEquals(new byte[]{1, 2, 3}, first.get(0).stack());
-        assertEquals(0, a.takeReturns(seller).size(), "taken once, by one server");
-        assertEquals(0, a.takeReturns(PLAYER).size());
+        assertEquals(0, a.takeReturns(seller, stack -> { }).size(), "taken once, by one server");
+        assertEquals(0, a.takeReturns(PLAYER, stack -> { }).size());
     }
 
     @Test

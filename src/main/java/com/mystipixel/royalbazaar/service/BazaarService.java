@@ -584,15 +584,11 @@ public final class BazaarService {
      */
     public void deliverReturns(Player player) {
         UUID owner = player.getUniqueId();
-        db.submit("returns for " + owner, () -> {
-                    List<BazaarDatabase.PendingReturn> taken = database.takeReturns(owner);
-                    // logged as soon as the rows are gone, so a crash before delivery leaves what to give back by hand
-                    for (BazaarDatabase.PendingReturn stack : taken) {
-                        logger.info("Handing back a bazaar stack of " + stack.itemId() + " to " + player.getName()
-                                + " (" + owner + "): " + Base64.getEncoder().encodeToString(stack.stack()));
-                    }
-                    return taken;
-                })
+        String name = player.getName();
+        // logged before the rows go, so a crash before delivery leaves what to give back by hand
+        db.submit("returns for " + owner, () -> database.takeReturns(owner, stack ->
+                        logger.info("Handing back a bazaar stack of " + stack.itemId() + " to " + name + " (" + owner
+                                + "): " + Base64.getEncoder().encodeToString(stack.stack()))))
                 .handleAsync((stacks, failure) -> {
                     if (failure != null) {
                         logger.log(Level.WARNING, "Could not check for bazaar items to return to " + player.getName()
